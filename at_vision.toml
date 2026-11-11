@@ -1,0 +1,80 @@
+# ===================== 全局默认配置（主机名无匹配时生效） =====================
+# 硬件/数据传输后端类型
+# 可选值对应程序枚举：Daedalus / Direct / CameraOnly / Chiral
+backend = "Direct"
+
+# 机器人型号，对应 config/robot/[名称].toml 配置文件
+robot = "omni"
+
+# 视觉方案名称，对应 config/vision/[名称].toml 配置文件
+vision = "omni"
+
+# ==============================================================================
+# 【核心：主机名自动预设匹配】
+# ==============================================================================
+[preset]
+# 设备主机名 "ax650" → 无人机方案
+"ax650" = { robot = "drone", vision = "drone" }
+
+# 设备主机名 "blackjack.local" → 步兵4号 + Daedalus 后端
+"blackjack.local" = { backend = "Daedalus", robot = "infantry_4", vision = "daedalus_vision" }
+
+# 设备主机名 "hero.local" → 英雄机器人方案
+"hero.local" = { robot = "hero", vision = "hero_vision" }
+
+# 设备主机名 "nuc" → 雷达机器人 + 仅相机模式
+"nuc" = { backend = "CameraOnly", robot = "radar", vision = "radar" }
+
+# 设备主机名 "ax650-2.local" → 全向移动机器人
+"ax650-2.local" = { robot = "omni", vision = "omni" }
+
+# 设备主机名 "ax650-1.local" → 步兵AX1 + 标准视觉
+"ax650-1.local" = { robot = "infantry_ax_1", vision = "std" }
+
+# 设备主机名 "sentry" → 哨兵机器人
+"sentry" = { robot = "sentry", vision = "sentry" }
+
+# 设备主机名 "ax650-hero" → AX平台英雄机器人
+"ax650-hero" = { robot = "hero", vision = "hero" }
+
+# 设备主机名 "ax650-doggy" → 机器狗方案
+"ax650-doggy" = { robot = "doggy", vision = "doggy" }
+
+# 设备主机名 "tegra-ubuntu" → 英伟达Jetson平台 步兵NX
+"tegra-ubuntu" = { robot = "infantry_nx", vision = "nx" }
+
+# 设备主机名 "byq" → 步兵4号 + Daedalus 后端
+"byq" = { backend = "Daedalus", robot = "infantry_4", vision = "daedalus_vision" }
+
+# ==============================================================================
+# Foxglove 可视化/数据回放服务配置
+# ==============================================================================
+[foxglove]
+enabled = true
+transport = "WebSocket"
+host = "0.0.0.0"
+port = 8765
+mcap_path = "record/foxglove.mcap"
+
+[foxglove.quanta]
+target_bitrate = 67500
+max_width = 200
+max_height = 200
+gop_size = 50
+framerate = 30
+preset = "fast"
+tune = "ssim"
+
+# ==============================================================================
+# 本地数据录制器配置
+# ==============================================================================
+[capturer]
+enabled = false
+output_dir = "record"
+reserved_free_bytes = 2097152
+
+# ==============================================================================
+# 任务调度器配置
+# ==============================================================================
+[scheduler]
+print_stats = false

@@ -1,0 +1,47 @@
+chiral = false
+
+[mcu]
+mcu_backend = "Serial"
+serial_device = "/dev/ttyACM0"
+serial_baud_rate = 115200
+mcu_authoritative_self_color = false
+mcu_authoritative_bullet_speed = true
+# 弹速设为极大值，消除重力下坠影响，只测试纯几何瞄准
+bullet_speed_default = 24.0
+bullet_speed_min = 20.0
+bullet_speed_max = 25.0
+
+[camera]
+# 保留你确认无误的相机内参
+camera_matrix = [2516.42, 0, 703.818, 0, 2522.48, 610.872, 0, 0, 1]
+distort_coefficient = [-0.0118134, 0.238115, 0.00606851, 4.87954e-05, 0.248356]
+width = 1440
+height = 1080
+
+[camera.profile]
+trigger_mode = false
+invert_image = false
+exposure_time_us = 5000
+gain = 16.9
+
+[extrinsic.gimbal_yaw.gimbal_pitch]
+translation = [0, 0, 0.0791]
+
+# ==========================================
+# 手眼标定得到的相机外参
+# ==========================================
+camera_link.translation = [0.038381, 0.006424, 0.049283]
+camera_link.roll = -0.008764
+camera_link.pitch = -0.020718
+camera_link.yaw = -0.001347
+
+# ==========================================
+# 枪管（枪口）相对云台的真实外参
+# 物理关系：相机在枪管上 6cm，后 2mm
+# ==========================================
+muzzle_link.translation = [0.040381, 0.006424, -0.010717]
+
+# 枪管物理安装正向朝前
+muzzle_link.roll = 0.0
+muzzle_link.pitch = 0.0
+muzzle_link.yaw = 0.0
