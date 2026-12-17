@@ -99,7 +99,6 @@ void register_calibration_systems(
             // 检测成功则写入角点输出通道
             if (detection) {
                 corner_out.write(std::move(*detection));
-                SPDLOG_DEBUG("Corner detection successful");
             }
         });
 
@@ -139,21 +138,14 @@ void register_calibration_systems(
             std::this_thread::sleep_for(3000ms);
             // 校验当前帧姿态与已有样本是否足够差异，姿态重复则丢弃
             if (!intrinsic_calibrator->is_diverse_enough(*detection)) {
-                SPDLOG_DEBUG("Sample rejected: not diverse enough");
                 return;
             }
 
-            // 将有效角点样本加入内参求解器样本库
             if (auto result = intrinsic_calibrator->add_sample(*detection); !result) {
-                SPDLOG_WARN("Failed to add sample: {}", result.error());
                 return;
             }
 
-            // 更新全局状态当前采集样本数
             (*status)->sample_count = intrinsic_calibrator->sample_count();
-            SPDLOG_INFO(
-                "Intrinsic sample collected: {}/{}", (*status)->sample_count,
-                (*status)->target_samples);
         });
 
     // ====================== 系统3：手眼标定样本采集池化计算系统 ======================
@@ -188,15 +180,11 @@ void register_calibration_systems(
             auto tf_result = fast_tf::lookup<fast_tf::odom, fast_tf::gimbal_pitch>(
                 *tf_buffer, detection->timestamp_ns);
 
-            // 无有效TF变换丢弃样本
             if (!tf_result) {
-                SPDLOG_WARN("TF lookup failed for handeye sample");
                 return;
             }
 
-            // 校验机器人姿态多样性，重复姿态不采集
             if (!handeye_calibrator->is_diverse_enough(*tf_result)) {
-                SPDLOG_DEBUG("Handeye sample rejected: not diverse enough");
                 return;
             }
 
@@ -217,28 +205,19 @@ void register_calibration_systems(
                 detection->object_points, detection->image_points, camera_matrix, dist_coeffs, rvec,
                 tvec);
 
-            // PnP求解失败丢弃样本
             if (!pnp_success) {
-                SPDLOG_WARN("PnP solve failed");
                 return;
             }
 
-            // OpenCV旋转平移向量转换为ROS标准位姿
             const auto board_pose = HandEyeCalibrator::opencv_to_ros(rvec, tvec);
 
-            // 机器人末端位姿 + 板到相机位姿 存入手眼样本库
             if (auto result =
                     handeye_calibrator->add_sample(*tf_result, board_pose, detection->timestamp_ns);
                 !result) {
-                SPDLOG_WARN("Failed to add handeye sample: {}", result.error());
                 return;
             }
 
-            // 更新全局采集计数
             (*status)->sample_count = handeye_calibrator->sample_count();
-            SPDLOG_INFO(
-                "Handeye sample collected: {}/{}", (*status)->sample_count,
-                (*status)->target_samples);
         });
 
     // ====================== 系统4：Foxglove可视化定频渲染系统 ======================

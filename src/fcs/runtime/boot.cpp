@@ -319,6 +319,13 @@ boot(talos::Scheduler& scheduler, RuntimeConfig&& config) {
     // ===================== 步骤7：注册弹道解算全局资源 =====================
     // 弹道配置移动传入注册函数，存入全局资源容器
     core::trajectory::register_resource(scheduler, std::move(config.vision.trajectory));
+    SPDLOG_INFO(
+        "trajectory model = {}, gravity = {:.4f} m/s²",
+        [&]{
+            auto name = config.vision.trajectory.model->type == core::trajectory::model::ModelType::Ideal ? "Ideal" : "LinearDrag";
+            return name;
+        }(),
+        config.vision.trajectory.model->gravity);
     /*World
     │
     ├── FoxgloveConfig

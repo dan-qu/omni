@@ -504,6 +504,23 @@ else()
     message(STATUS "Axera support disabled")
 endif()
 
+# OpenVINO Intel推理后端
+set(OPENVINO_ROOT "/opt/intel/l_openvino_toolkit_ubuntu22_2024.6.0.17404.4c0f47d2335_x86_64")
+find_path(OPENVINO_INCLUDE_DIR openvino/openvino.hpp PATHS "${OPENVINO_ROOT}/runtime/include" NO_DEFAULT_PATH)
+find_library(OPENVINO_LIB openvino PATHS "${OPENVINO_ROOT}/runtime/lib/intel64" NO_DEFAULT_PATH)
+if(OPENVINO_INCLUDE_DIR AND OPENVINO_LIB)
+    target_sources(fcs PRIVATE src/fcs/L2_perception/armor/backends/openvino.cpp)
+    target_compile_definitions(fcs PUBLIC TALOS_HAS_OPENVINO=1)
+    target_include_directories(fcs SYSTEM PUBLIC ${OPENVINO_INCLUDE_DIR})
+    target_link_libraries(fcs PUBLIC ${OPENVINO_LIB})
+    target_link_directories(fcs PUBLIC "${OPENVINO_ROOT}/runtime/lib/intel64" "${OPENVINO_ROOT}/runtime/3rdparty/tbb/lib")
+    target_link_libraries(fcs PUBLIC tbb)
+    message(STATUS "OpenVINO support enabled: ${OPENVINO_LIB}")
+else()
+    target_compile_definitions(fcs PUBLIC TALOS_HAS_OPENVINO=0)
+    message(STATUS "OpenVINO support disabled (not found)")
+endif()
+
 # 临时关闭数组越界告警，适配第三方数值库
 target_compile_options(fcs PRIVATE -Wno-error=array-bounds)
 

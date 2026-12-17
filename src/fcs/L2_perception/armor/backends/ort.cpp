@@ -161,7 +161,7 @@ constexpr std::array<ClassMapping, 64> g_class_mappings = {
      {ArmorColor::Red, ArmorName::Three},
      {ArmorColor::Red, ArmorName::Four},
      {ArmorColor::Red, ArmorName::Five},
-     {ArmorColor::Red, ArmorName::One},    // 原 Outpost，改为 One 走 4 板模型
+     {ArmorColor::Red, ArmorName::Outpost},
      {ArmorColor::Red, ArmorName::Base},
      // 红色大装甲板 (类别8-15)
         {ArmorColor::Red, ArmorName::Sentry},
@@ -170,7 +170,7 @@ constexpr std::array<ClassMapping, 64> g_class_mappings = {
      {ArmorColor::Red, ArmorName::Three},
      {ArmorColor::Red, ArmorName::Four},
      {ArmorColor::Red, ArmorName::Five},
-     {ArmorColor::Red, ArmorName::One},    // 原 Outpost，改为 One 走 4 板模型
+     {ArmorColor::Red, ArmorName::Outpost},
      {ArmorColor::Red, ArmorName::Base},
      // 蓝色小装甲板 (类别16-23)
         {ArmorColor::Blue, ArmorName::Sentry},
@@ -179,7 +179,7 @@ constexpr std::array<ClassMapping, 64> g_class_mappings = {
      {ArmorColor::Blue, ArmorName::Three},
      {ArmorColor::Blue, ArmorName::Four},
      {ArmorColor::Blue, ArmorName::Five},
-     {ArmorColor::Blue, ArmorName::One},   // 原 Outpost，改为 One 走 4 板模型
+     {ArmorColor::Blue, ArmorName::Outpost},
      {ArmorColor::Blue, ArmorName::Base},
      // 蓝色大装甲板 (类别24-31)
         {ArmorColor::Blue, ArmorName::Sentry},
@@ -188,7 +188,7 @@ constexpr std::array<ClassMapping, 64> g_class_mappings = {
      {ArmorColor::Blue, ArmorName::Three},
      {ArmorColor::Blue, ArmorName::Four},
      {ArmorColor::Blue, ArmorName::Five},
-     {ArmorColor::Blue, ArmorName::One},   // 原 Outpost，改为 One 走 4 板模型
+     {ArmorColor::Blue, ArmorName::Outpost},
      {ArmorColor::Blue, ArmorName::Base},
      // 灰色小装甲板 (类别32-39)
         {ArmorColor::Neutral, ArmorName::Sentry},
@@ -197,7 +197,7 @@ constexpr std::array<ClassMapping, 64> g_class_mappings = {
      {ArmorColor::Neutral, ArmorName::Three},
      {ArmorColor::Neutral, ArmorName::Four},
      {ArmorColor::Neutral, ArmorName::Five},
-     {ArmorColor::Neutral, ArmorName::One}, // 原 Outpost，改为 One 走 4 板模型
+     {ArmorColor::Neutral, ArmorName::Outpost},
      {ArmorColor::Neutral, ArmorName::Base},
      // 灰色大装甲板 (类别40-47)
         {ArmorColor::Neutral, ArmorName::Sentry},
@@ -206,7 +206,7 @@ constexpr std::array<ClassMapping, 64> g_class_mappings = {
      {ArmorColor::Neutral, ArmorName::Three},
      {ArmorColor::Neutral, ArmorName::Four},
      {ArmorColor::Neutral, ArmorName::Five},
-     {ArmorColor::Neutral, ArmorName::One}, // 原 Outpost，改为 One 走 4 板模型
+     {ArmorColor::Neutral, ArmorName::Outpost},
      {ArmorColor::Neutral, ArmorName::Base},
      // 紫色小装甲板 (类别48-55)
         {ArmorColor::Purple, ArmorName::Sentry},
@@ -215,7 +215,7 @@ constexpr std::array<ClassMapping, 64> g_class_mappings = {
      {ArmorColor::Purple, ArmorName::Three},
      {ArmorColor::Purple, ArmorName::Four},
      {ArmorColor::Purple, ArmorName::Five},
-     {ArmorColor::Purple, ArmorName::One},  // 原 Outpost，改为 One 走 4 板模型
+     {ArmorColor::Purple, ArmorName::Outpost},
      {ArmorColor::Purple, ArmorName::Base},
      // 紫色大装甲板 (类别56-63)
         {ArmorColor::Purple, ArmorName::Sentry},
@@ -224,7 +224,7 @@ constexpr std::array<ClassMapping, 64> g_class_mappings = {
      {ArmorColor::Purple, ArmorName::Three},
      {ArmorColor::Purple, ArmorName::Four},
      {ArmorColor::Purple, ArmorName::Five},
-     {ArmorColor::Purple, ArmorName::One},  // 原 Outpost，改为 One 走 4 板模型
+     {ArmorColor::Purple, ArmorName::Outpost},
      {ArmorColor::Purple, ArmorName::Base},
      }
 };
@@ -437,8 +437,8 @@ std::expected<OrtBackend, std::string> OrtBackend::create(Config config) noexcep
         const auto available_providers = Ort::GetAvailableProviders();
 
         // 步骤2: 配置会话选项
-        // 设置线程数为2，平衡多线程性能和资源占用
-        impl.session_options.SetIntraOpNumThreads(2);
+        // 设置线程数为4，充分利用i5-10210U的4核8线程
+        impl.session_options.SetIntraOpNumThreads(4);
         // 启用所有图优化（算子融合、常量折叠等）
         impl.session_options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
         // 设置顺序执行模式，保证推理结果可复现

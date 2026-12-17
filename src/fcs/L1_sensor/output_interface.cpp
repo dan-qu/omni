@@ -99,13 +99,6 @@ void McuOutput::send(const L5::WeaponCommand& cmd) const noexcept {
             },
             .eof = talos_gimbal::HeaderFrame::EoF(),
         };
-        
-        // 打印发送的数据，方便调试
-        SPDLOG_INFO("发给串口MCU -> ID: 0x02, Yaw: {:.2f}°, Pitch: {:.2f}°, Fire: {}, Dist: {:.2f}m", 
-                    packet.data.target_yaw, 
-                    packet.data.target_pitch, 
-                    packet.data.fire_advice, 
-                    packet.data.distance);
 
         if (auto result = device_->send_sync(reinterpret_cast<const uint8_t*>(&packet), sizeof(packet)); !result) {
             SPDLOG_ERROR("🚨发送串口失败: {}", result.error());
@@ -265,4 +258,3 @@ auto OutputInterface::create_serial(const std::string& device_path, int baud_rat
 }
 
 } // namespace fcs::L1
-

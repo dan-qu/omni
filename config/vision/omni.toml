@@ -1,4 +1,4 @@
-backend_type = "OnnxRuntime"
+backend_type = "OpenVINO"
 capabilities = ["Armor"]
 
 tracker.robot.tracking_threshold = 2
@@ -12,6 +12,6 @@ fire_decision.shooting_range_w_large = 10.0
 aimer.delay = 0.0
 
 trajectory.type = "Ideal"
-trajectory.gravity = 0.0
+trajectory.gravity = 9.7997
 
-mpc_weapon.enabled = false
+mpc_weapon.enabled = true

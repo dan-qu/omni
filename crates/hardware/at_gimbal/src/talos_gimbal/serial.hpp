@@ -5,10 +5,12 @@
 
 // STL标准库
 #include <algorithm>    // std::find std::exchange 缓存查找/移动赋值
+#include <atomic>       // 原子状态机，多线程无锁连接状态
 #include <cerrno>      // 全局错误码 errno
 #include <cstdint>     // 固定宽度整数 uint8_t uint32_t
 #include <cstring>     // strerror 错误文本转换
 #include <expected>    // C++23 标准预期类型，正常/错误分离，替代异常
+#include <mutex>       // 互斥锁保护串口fd多线程读写
 #include <string>      // 设备路径、错误信息字符串
 #include <vector>      // 接收环形缓存 rx_buf_
 
@@ -182,23 +184,47 @@ public:
         // 清空输入输出缓冲区残留数据
         ::tcflush(fd, TCIOFLUSH);
         // 转移fd所有权到RAII容器
-        fd_          = FileDescriptor(fd);
+        {
+            std::lock_guard lock(fd_mtx_);
+            fd_          = FileDescriptor(fd);
+        }
         device_path_ = device_path;
+        baud_rate_   = baud_rate;
+        state_.store(State::Connected, std::memory_order_release);
         SPDLOG_INFO("serial mcu connected (path={}, baud_rate={})", device_path, baud_rate);
         return {};
     }
 
     /**
-     * @brief 断开串口，RAII自动关闭fd
+     * @brief 断开串口，标记为 NeedsReconnect 触发自动重连
      */
-    void disconnect() noexcept { fd_ = FileDescriptor(-1); }
+    void disconnect() noexcept {
+        {
+            std::lock_guard lock(fd_mtx_);
+            fd_ = FileDescriptor(-1);
+        }
+        rx_buf_.clear();
+        state_.store(State::NeedsReconnect, std::memory_order_release);
+        SPDLOG_WARN("serial mcu disconnected (path={}), will reconnect...", device_path_);
+    }
 
     /**
      * @brief 串口事件轮询入口，外部定时调用（主线程/IO线程）
-     * 逻辑：poll监听可读事件 → 批量读取存入缓存 → 循环解析完整帧交给Parser
+     * 逻辑：检查重连 → poll监听可读事件 → 批量读取存入缓存 → 循环解析完整帧交给Parser
      */
     void handle_events() noexcept {
+        // 断线重连检查
+        if (state_.load(std::memory_order_acquire) == State::NeedsReconnect) {
+            reconnect();
+            return;
+        }
+
         // 未连接直接返回
+        if (state_.load(std::memory_order_acquire) != State::Connected)
+            return;
+
+        // 加锁保护fd，防止与send_sync并发操作冲突
+        std::lock_guard lock(fd_mtx_);
         if (!fd_.valid())
             return;
 
@@ -214,7 +240,9 @@ public:
             } else if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
                 // 真正IO错误（非无数据），打印日志并断开串口
                 SPDLOG_WARN("serial read error(path={}): {}", device_path_, std::strerror(errno));
-                disconnect();
+                fd_ = FileDescriptor(-1);
+                rx_buf_.clear();
+                state_.store(State::NeedsReconnect, std::memory_order_release);
                 return;
             }
         }
@@ -232,6 +260,11 @@ public:
      */
     [[nodiscard]] std::expected<void, std::string> send_sync(
         const uint8_t* data, const size_t size, const unsigned timeout_ms = 500) const noexcept {
+        if (state_.load(std::memory_order_acquire) != State::Connected) {
+            return std::unexpected(fmt::format("send_sync(path={}): device not connected", device_path_));
+        }
+
+        std::lock_guard lock(fd_mtx_);
         if (!fd_.valid()) {
             return std::unexpected(fmt::format("send_sync(path={}): device not connected", device_path_));
         }
@@ -275,13 +308,13 @@ public:
             written += static_cast<size_t>(n);
         }
 
-        // 阻塞等待所有数据物理发送完成，清空输出缓冲
-        ::tcdrain(fd_.get());
         return {};
     }
 
     // 判断串口是否正常连接
-    bool is_connected() const noexcept { return fd_.valid(); }
+    bool is_connected() const noexcept {
+        return state_.load(std::memory_order_acquire) == State::Connected;
+    }
 
 private:
     /**
@@ -310,7 +343,7 @@ private:
      * @return true 解析出一帧，缓存截断；false 无完整帧等待更多数据
      */
     bool try_parse_frame() noexcept {
-        // 1. 查找帧起始标志SoF
+        // 1. 查找帧起始标志S1oF
         auto sof_it = std::find(rx_buf_.begin(), rx_buf_.end(), HeaderFrame::SoF());
         if (sof_it == rx_buf_.end()) {
             // 无帧头，清空全部脏数据
@@ -357,10 +390,75 @@ private:
         return true;
     }
 
+    /**
+     * @brief 断线自动重连：重新打开串口并配置参数
+     * 由 handle_events 检测到 NeedsReconnect 状态时调用
+     */
+    void reconnect() noexcept {
+        SPDLOG_INFO("serial mcu reconnecting (path={})...", device_path_);
+
+        // 关闭旧fd
+        {
+            std::lock_guard lock(fd_mtx_);
+            fd_ = FileDescriptor(-1);
+        }
+        rx_buf_.clear();
+
+        // 重新打开串口
+        auto fd = ::open(device_path_.c_str(), O_RDWR | O_NOCTTY | O_NONBLOCK);
+        if (fd < 0) {
+            SPDLOG_WARN("serial reconnect open failed(path={}): {}", device_path_, std::strerror(errno));
+            return;
+        }
+
+        termios tty{};
+        if (::tcgetattr(fd, &tty) != 0) {
+            ::close(fd);
+            SPDLOG_WARN("serial reconnect tcgetattr failed(path={}): {}", device_path_, std::strerror(errno));
+            return;
+        }
+
+        ::cfmakeraw(&tty);
+        tty.c_cflag &= ~CSTOPB;
+        tty.c_cflag &= ~CRTSCTS;
+        tty.c_cflag |= CLOCAL | CREAD;
+        tty.c_iflag &= ~(IXON | IXOFF | IXANY);
+        tty.c_cc[VMIN]  = 0;
+        tty.c_cc[VTIME] = 1;
+
+        speed_t speed = baud_to_speed(baud_rate_);
+        ::cfsetispeed(&tty, speed);
+        ::cfsetospeed(&tty, speed);
+
+        if (::tcsetattr(fd, TCSANOW, &tty) != 0) {
+            ::close(fd);
+            SPDLOG_WARN("serial reconnect tcsetattr failed(path={}): {}", device_path_, std::strerror(errno));
+            return;
+        }
+
+        ::tcflush(fd, TCIOFLUSH);
+
+        {
+            std::lock_guard lock(fd_mtx_);
+            fd_ = FileDescriptor(fd);
+        }
+        state_.store(State::Connected, std::memory_order_release);
+        SPDLOG_INFO("serial mcu reconnected (path={}, baud_rate={})", device_path_, baud_rate_);
+    }
+
+    // 连接状态枚举
+    enum class State { Disconnected, Connected, NeedsReconnect };
+
     // RAII串口文件句柄
     FileDescriptor fd_;
+    // fd互斥锁，保护多线程并发读写fd
+    mutable std::mutex fd_mtx_;
     // 串口设备路径 /dev/ttyXX
     std::string device_path_;
+    // 缓存波特率，重连时复用
+    int baud_rate_ = 115200;
+    // 原子连接状态机
+    std::atomic<State> state_{State::Disconnected};
     // 接收环形缓存，存储未解析原始字节流
     std::vector<uint8_t> rx_buf_;
 };

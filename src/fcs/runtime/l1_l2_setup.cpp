@@ -73,9 +73,6 @@ template <fast_tf::frame From, fast_tf::frame To>
     // 提取旋转四元数 xyzw
     const auto quaternion = tf->quaternion();
     snapshot.quaternion   = {quaternion.x(), quaternion.y(), quaternion.z(), quaternion.w()};
-       // 打印解算出的四元数（注意 Eigen 的四元数顺序是 x, y, z, w）
-    SPDLOG_INFO("【解算四元数】X: {:.4f}, Y: {:.4f}, Z: {:.4f}, W: {:.4f}", 
-                quaternion.x(), quaternion.y(), quaternion.z(), quaternion.w());
     return snapshot;
 }
 
@@ -465,10 +462,6 @@ struct McuImu {
             return;
         }
         const uint64_t timestamp_ns = fcs::clock::now_ns();
-                // 打印电控发来的原始欧拉角
-        SPDLOG_INFO("【原始欧拉角】Yaw: {:.4f}, Pitch: {:.4f}, Roll: {:.4f}", 
-                    imu_data->data.yaw, imu_data->data.pitch, imu_data->data.roll);
-        // 更新Yaw、Pitch旋转TF
         fast_tf::update_rotate_only<fast_tf::gimbal_yaw_fuxk_frame>(
             *tf_buffer, math_fuxk::rpy<double>(imu_data->data.roll, 0.0, imu_data->data.yaw),
             timestamp_ns);

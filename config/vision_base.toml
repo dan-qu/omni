@@ -119,9 +119,9 @@ classifier_enable_type_filtering = false            # 是否过滤无效数字�
 classifier_use_softmax = true                       # 输出前启用softmax归一化概率
 
 # ====================== [onnx_runtime] ONNX通用CPU/GPU推理配置 ======================
-# backend_type = "OnnxRuntime" 生效，通用跨平台AI装甲检测
+# backend_type = "OnnxRuntime" / "OpenVINO" 生效，通用跨平台AI装甲检测
 [onnx_runtime]
-model_path = "models/best_fp16.onnx"   # 装甲检测ONNX模型文件
+model_path = "models/opt-1208-001.onnx"    # 装甲检测模型文件（ONNX格式）
 cache_dir = "/tmp/ort_cache"           # 算子优化缓存目录，加速首次加载
 confidence_threshold = 0.25            # 检测框置信度过滤阈值
 nms_threshold = 0.30                   # NMS非极大抑制IOU阈值，去重叠框
@@ -160,7 +160,7 @@ top_k = 128
 # ====================== [readback_roi] 局部裁剪ROI参数 ======================
 # 跟踪阶段只裁剪目标附近画面推理，大幅降低算力
 [readback_roi]
-enabled = false                      # ROI局部推理总开关
+enabled = true                       # ROI局部推理总开关
 stale_timeout_s = 0.20               # 目标丢失超时，超时切回全图检测
 margin_ratio_x = 0.20                # ROI框左右扩张比例
 margin_ratio_y = 0.00                # ROI框上下扩张比例
@@ -267,7 +267,7 @@ yaw_log_k = 0.0005
 # ============================================================================
 # [aimer] 自瞄有限状态机、目标打分选择器
 [aimer]
-delay = 0.0  # 全链路系统延迟补偿(秒)：曝光+图像处理+通信+云台响应补偿
+delay = 0.04  # 全链路系统延迟补偿(秒)：曝光+图像处理+通信+云台响应补偿
 
 # 四状态自瞄FSM切换阈值（单灯→成对灯→完整装甲状态切换）
 single_whole_up = 1.5

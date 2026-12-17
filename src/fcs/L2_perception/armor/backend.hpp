@@ -34,6 +34,9 @@ namespace fcs::L2 {
 // 前向声明：只告诉编译器类名，不展开类实现，解决头文件互相include循环依赖
 class TraditionalBackend;  // 传统图像处理后端（轮廓/灯条匹配，无AI模型）
 class OrtBackend;          // ONNX Runtime CPU/GPU推理后端
+#if TALOS_HAS_OPENVINO
+class OpenVINOBackend;     // OpenVINO Intel CPU/iGPU推理后端
+#endif
 // 编译开启TensorRT硬件加速宏才声明这个类；不开启则直接裁剪掉这个类型
 #if TALOS_HAS_TENSORRT
 class TrtBackend;          // 英伟达TensorRT GPU推理后端
@@ -71,6 +74,9 @@ using DetectorBackendVariant = std::variant<
 #endif
 #if TALOS_HAS_TENSORRT
     std::unique_ptr<TrtBackend>,
+#endif
+#if TALOS_HAS_OPENVINO
+    std::unique_ptr<OpenVINOBackend>,
 #endif
     std::unique_ptr<TraditionalBackend>, std::unique_ptr<OrtBackend>>;
 
@@ -133,6 +139,10 @@ public:
      */
     explicit DetectorBackend(std::unique_ptr<OrtBackend> backend);
 
+#if TALOS_HAS_OPENVINO
+    explicit DetectorBackend(std::unique_ptr<OpenVINOBackend> backend);
+#endif
+
 #if TALOS_HAS_TENSORRT
     /**
      * @brief 构造重载：TensorRT GPU推理后端，仅宏开启时可用
@@ -174,6 +184,10 @@ public:
      * @brief 运行时替换后端为ONNX Runtime推理
      */
     void set_backend(std::unique_ptr<OrtBackend> backend);
+
+#if TALOS_HAS_OPENVINO
+    void set_backend(std::unique_ptr<OpenVINOBackend> backend);
+#endif
 
 #if TALOS_HAS_TENSORRT
     /**

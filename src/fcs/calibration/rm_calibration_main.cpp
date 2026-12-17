@@ -3,7 +3,6 @@
  * @brief RM 机器人标定工具主程序 - 相机内参标定 + 手眼外参标定一体化工具
  */
 
-// ===================== 标定业务模块头文件 =====================
 #include "calibration/calibration_board.hpp"        
 #include "calibration/calibration_config.hpp"         
 #include "calibration/calibration_systems.hpp"        
@@ -11,17 +10,14 @@
 #include "calibration/handeye_calibrator.hpp"         
 #include "calibration/intrinsic_calibrator.hpp"        
 
-// ===================== 机器人通用业务头文件 =====================
 #include "camera_config.hpp"                          
 #include "core/armor_types.hpp"                       
 #include "core/trajectory/resource.hpp"               
-#include "L5_weapon/enhanced/weapon_systems.hpp"      // 用于 WeaponCommand
-#include "core/runtime.hpp"                           // 用于补充 ECS 资源
+#include "L5_weapon/enhanced/weapon_systems.hpp"
+#include "core/runtime.hpp"                           
 
-// ===================== 日志、调试可视化 =====================
 #include "spdlog_hook.hpp"                            
 
-// ===================== Talos框架底层公共头文件 =====================
 #include "config.hpp"                                 
 #include "core/channel_topics.hpp"                    
 #include "core/time.hpp"                              
@@ -32,10 +28,8 @@
 #include "toml_helper.hpp"                             
 #include "toml_helper_eigen.hpp"                      
 
-// ===================== 调度器错误格式化打印 =====================
 #include "scheduler/error_formatter.hpp"
 
-// ===================== C++标准库 =====================
 #include <atomic>                                     
 #include <chrono>                                     
 #include <csignal>                                    
@@ -77,7 +71,7 @@ int main(int argc, char* argv[]) {
             std::string mode_str = argv[++i];
             auto mode = magic_enum::enum_cast<CalibrationMode>(mode_str);
             if (mode) mode_override = *mode;
-            else { SPDLOG_ERROR("无效标定模式: {}", mode_str); return 1; }
+            else { return 1; }
         } else if (arg == "--intrinsic" && i + 1 < argc) {
             intrinsic_path = argv[++i];
         } else if (arg == "--daedalus") {
@@ -87,12 +81,9 @@ int main(int argc, char* argv[]) {
 
     std::signal(SIGINT, signal_handler);
     std::signal(SIGTERM, signal_handler);
-    SPDLOG_INFO("RM标定工具启动中...");
-    SPDLOG_INFO("加载配置文件: {}", config_path);
 
     auto config_result = CalibrationConfig::load_from_file(config_path);
     if (!config_result) {
-        SPDLOG_ERROR("加载标定配置失败: {}", config_result.error());
         return 1;
     }
     auto config = std::make_shared<CalibrationConfig>(std::move(*config_result));
@@ -102,14 +93,8 @@ int main(int argc, char* argv[]) {
 
     const bool use_daedalus = config->input.daedalus;
 
-    SPDLOG_INFO("标定模式: {}", magic_enum::enum_name(config->mode));
-    SPDLOG_INFO("图像输入源: {}", use_daedalus ? "Daedalus仿真器" : "真实硬件相机");
-    SPDLOG_INFO("标定板类型: {}", magic_enum::enum_name(config->board.type));
-    SPDLOG_INFO("标定板尺寸: {}x{}格, 方格边长 {} mm", config->board.width, config->board.height, config->board.square_size * 1000);
-
     auto board_result = create_board(config->board, config->charuco);
     if (!board_result) {
-        SPDLOG_ERROR("创建标定板检测器失败: {}", board_result.error());
         return 1;
     }
     auto board = std::shared_ptr<CalibrationBoard>(std::move(*board_result));
@@ -121,7 +106,6 @@ int main(int argc, char* argv[]) {
     if (!intrinsic_path.empty()) {
         auto loaded = toml::parse_file(intrinsic_path);
         if (!loaded) {
-            SPDLOG_ERROR("加载外部内参文件失败: {}", intrinsic_path);
             return 1;
         }
         if (auto cam = loaded.table()["camera"].as_table()) {
@@ -131,13 +115,11 @@ int main(int argc, char* argv[]) {
                 intrinsic_result->distort_coefficient = cam_cfg->distort_coefficient;
                 intrinsic_result->width               = cam_cfg->width;
                 intrinsic_result->height              = cam_cfg->height;
-                SPDLOG_INFO("成功从 {} 加载相机内参", intrinsic_path);
             }
         }
     }
 
     if (config->mode == CalibrationMode::Handeye && intrinsic_result->width == 0) {
-        SPDLOG_ERROR("手眼标定模式必须传入相机内参文件，请使用 --intrinsic <路径>");
         return 1;
     }
 
@@ -157,14 +139,12 @@ int main(int argc, char* argv[]) {
     hardware_config.camera->profile = config->profile;
     
     hardware_config.mcu             = fcs::McuConfig{};
-    // 强制指定标定工具连接串口
     hardware_config.mcu->mcu_backend = fcs::McuBackend::Serial;
     hardware_config.mcu->serial_device = "/dev/ttyACM0";
     hardware_config.mcu->serial_baud_rate = 115200;
     
     hardware_config.extrinsic       = fcs::RobotExtrinsicConfig{};
     
-    // 插入底层依赖的全部 ECS 资源
     world.insert_resource(fcs::core::trajectory::bullet_speed_data{.bullet_speed = 25.0});
     world.insert_resource(fcs::ArmorColor::Blue);
     world.emplace_resource<fcs::core::CapabilityState>(fcs::core::CapabilityMask{});
@@ -175,7 +155,7 @@ int main(int argc, char* argv[]) {
         backend_cfg = fcs::hardware::DaedalusConfig{};
     } else {
         backend_cfg = fcs::hardware::DirectConfig{
-            .camera_only = false, // 开启 MCU
+            .camera_only = false,
             .transport   = fcs::hardware::Transport::Direct,
             .hardware    = hardware_config,
         };
@@ -183,7 +163,6 @@ int main(int argc, char* argv[]) {
 
     auto setup_result = fcs::runtime::setup_l1(world, scheduler, std::move(backend_cfg));
     if (!setup_result) {
-        SPDLOG_ERROR("L1/L2运行时环境初始化失败: {}", setup_result.error());
         return 1;
     }
 
@@ -191,16 +170,10 @@ int main(int argc, char* argv[]) {
     if (config->foxglove.enabled) {
         auto server_result = fcs::visualization::create_foxglove_server(config->foxglove);
         if (!server_result) {
-            SPDLOG_WARN("Foxglove可视化服务启动失败: {}", server_result.error());
         } else {
             foxglove_server = std::move(*server_result);
             fcs::visualization::attach_foxglove_sink(*foxglove_server);
             world.insert_resource(foxglove_server);
-            if (config->foxglove.transport == fcs::FoxgloveTransport::WebSocket) {
-                SPDLOG_INFO("Foxglove WebSocket可视化服务启动 {}:{}", config->foxglove.host, config->foxglove.port);
-            } else {
-                SPDLOG_INFO("Foxglove MCAP录包文件输出路径: {}", config->foxglove.mcap_path);
-            }
         }
     }
 
@@ -211,7 +184,6 @@ int main(int argc, char* argv[]) {
     register_calibration_systems(
         scheduler, config, board, intrinsic_calibrator, handeye_calibrator, intrinsic_result);
 
-    // 注册假的武器写入端，解决 OrphanedReader 报错
     scheduler.add_system<talos::fixed_rate<100, 1>>(
         "dummy_weapon_writer",
         [](talos::spmc_mut<fcs::L5::WeaponCommand, fcs::WeaponCommandChannelTopic> weapon_out) {
@@ -221,17 +193,13 @@ int main(int argc, char* argv[]) {
         });
 
     if (auto build_result = scheduler.build(); !build_result) {
-        SPDLOG_CRITICAL("调度器构建失败，System依赖冲突: {}", build_result.error());
         return 1;
     }
-    SPDLOG_INFO("标定系统调度器构建完成");
-    SPDLOG_INFO("调度器后台线程启动，Ctrl+C安全退出");
 
     status->state = CalibrationState::Capturing;
 
     std::thread scheduler_thread([&scheduler]() {
         if (const auto result = scheduler.run(); !result) {
-            SPDLOG_ERROR("调度器运行过程发生异常");
         }
     });
 
@@ -270,8 +238,8 @@ int main(int argc, char* argv[]) {
                     if (auto save_result = save_handeye_result(*result, config->output.extrinsic_path, config->handeye.method); !save_result) {
                         SPDLOG_ERROR("手眼外参保存失败: {}", save_result.error());
                     } else {
-                        print_handeye_result(*result);
                         SPDLOG_INFO("手眼外参矩阵已保存至: {}", config->output.extrinsic_path);
+                        SPDLOG_INFO("手眼标定RMS误差: {:.4f} mm", result->rms_error * 1000.0);
                         status->state = CalibrationState::Completed;
                     }
                 } else {
@@ -283,7 +251,6 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    SPDLOG_INFO("收到退出信号，开始清理资源...");
     scheduler.stop();
     if (scheduler_thread.joinable()) scheduler_thread.join();
 

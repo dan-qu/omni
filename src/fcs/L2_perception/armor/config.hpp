@@ -19,6 +19,9 @@ namespace fcs::L2 {
 enum class ArmorBackendType : int {
     Traditional,    // 传统图像处理算法（纯CPU，无深度学习）
     OnnxRuntime,    // ONNX Runtime 推理后端（跨平台CPU/GPU通用推理）
+#if TALOS_HAS_OPENVINO
+    OpenVINO,       // OpenVINO 推理后端（Intel CPU/iGPU优化推理）
+#endif
 #if TALOS_HAS_TENSORRT
     TensorRT,       // NVIDIA TensorRT 后端（GPU硬件加速，英伟达显卡专用）
 #endif

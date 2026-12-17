@@ -105,11 +105,4 @@ private:
 [[nodiscard]] std::expected<void, std::string> save_handeye_result(
     const HandEyeResult& result, const std::string& path, HandEyeMethod method) noexcept;
 
-/**
- * @brief 控制台打印人类可读格式的手眼标定结果（日志输出）
- * 单位自动转换：米→毫米、弧度→角度，方便调试查看
- * @param result 标定结果结构体
- */
-void print_handeye_result(const HandEyeResult& result) noexcept;
-
 } // namespace fcs::calibration

@@ -29,7 +29,7 @@ vision = "omni"
 "ax650-2.local" = { robot = "omni", vision = "omni" }
 
 # 设备主机名 "ax650-1.local" → 步兵AX1 + 标准视觉
-"ax650-1.local" = { robot = "infantry_ax_1", vision = "std" }
+"ax650-1.local" = { robot = "omni", vision = "std" }
 
 # 设备主机名 "sentry" → 哨兵机器人
 "sentry" = { robot = "sentry", vision = "sentry" }

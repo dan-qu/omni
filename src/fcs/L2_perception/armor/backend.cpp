@@ -1,5 +1,9 @@
 // 传统装甲板图像处理后端
 #include "L2_perception/armor/backends/ort.hpp"
+#if TALOS_HAS_OPENVINO
+// OpenVINO 推理后端
+#include "L2_perception/armor/backends/openvino.hpp"
+#endif
 // ONNX Runtime 推理后端
 #include "L2_perception/armor/backends/traditional.hpp"
 // 装甲检测全局配置结构体、后端枚举
@@ -60,6 +64,11 @@ DetectorBackend::DetectorBackend(std::unique_ptr<TraditionalBackend> backend)
 DetectorBackend::DetectorBackend(std::unique_ptr<OrtBackend> backend)
     : backend_(std::move(backend)) {}
 
+#if TALOS_HAS_OPENVINO
+DetectorBackend::DetectorBackend(std::unique_ptr<OpenVINOBackend> backend)
+    : backend_(std::move(backend)) {}
+#endif
+
 #if TALOS_HAS_TENSORRT
 /**
  * @brief 构造重载：TensorRT GPU加速推理后端
@@ -115,6 +124,12 @@ void DetectorBackend::set_backend(std::unique_ptr<TraditionalBackend> backend) {
 void DetectorBackend::set_backend(std::unique_ptr<OrtBackend> backend) {
     backend_ = std::move(backend);
 }
+
+#if TALOS_HAS_OPENVINO
+void DetectorBackend::set_backend(std::unique_ptr<OpenVINOBackend> backend) {
+    backend_ = std::move(backend);
+}
+#endif
 
 #if TALOS_HAS_TENSORRT
 /**
@@ -203,6 +218,16 @@ BackendInputResolution DetectorBackend::input_resolution() const noexcept {
         }
         return DetectorBackend(std::make_unique<OrtBackend>(std::move(*result)));
     }
+    // OpenVINO Intel CPU/iGPU推理分支
+#if TALOS_HAS_OPENVINO
+    case ArmorBackendType::OpenVINO: {
+        auto result = OpenVINOBackend::create(config.onnx_runtime);
+        if (!result) {
+            return std::unexpected(result.error());
+        }
+        return DetectorBackend(std::make_unique<OpenVINOBackend>(std::move(*result)));
+    }
+#endif
 #if TALOS_HAS_TENSORRT
     // TensorRT GPU加速推理分支（仅编译开启宏可用）
     case ArmorBackendType::TensorRT: {
